@@ -1,5 +1,8 @@
 import { MapPin, Scissors } from 'lucide-react';
-import { getBookedSlotsByDate } from '@/app/actions/booking.actions';
+import {
+  getDayBookedIntervals,
+  getPublicBarbers,
+} from '@/app/actions/booking.actions';
 import { BookingWizard } from '@/components/booking/BookingWizard';
 import {
   BARBER_SHOP_CONFIG,
@@ -16,9 +19,22 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const params = await searchParams;
   const availableDates = generateAvailableDates();
   const initialFecha = availableDates[0]?.fecha ?? '';
-  const initialBookedSlots = initialFecha
-    ? await getBookedSlotsByDate(initialFecha)
-    : [];
+
+  const [initialBarbers, initialDayBookings] = await Promise.all([
+    getPublicBarbers(),
+    initialFecha ? getDayBookedIntervals(initialFecha) : Promise.resolve([]),
+  ]);
+
+  const wizardSyncKey = [
+    initialFecha,
+    params.servicio ?? '',
+    initialBarbers
+      .map(
+        (b) =>
+          `${b.id}:${b.estado}:${b.ausenciaDesde ?? ''}:${b.ausenciaHasta ?? ''}`
+      )
+      .join(','),
+  ].join('|');
 
   return (
     <main className="flex flex-1 flex-col gap-6">
@@ -38,15 +54,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
           {BARBER_SHOP_CONFIG.name}
         </h1>
         <p className="text-sm leading-relaxed text-zinc-400">
-          {BARBER_SHOP_CONFIG.tagline} Reserva tu cita en tres toques, sin
-          contraseñas ni esperas.
+          {BARBER_SHOP_CONFIG.tagline} Reserva tu cita eligiendo servicio, fecha
+          y tu barbero disponible sin esperas.
         </p>
       </header>
 
       <BookingWizard
+        key={wizardSyncKey}
         availableDates={availableDates}
         initialFecha={initialFecha}
-        initialBookedSlots={initialBookedSlots}
+        initialBarbers={initialBarbers}
+        initialDayBookings={initialDayBookings}
         preselectedServiceId={params.servicio}
       />
     </main>
