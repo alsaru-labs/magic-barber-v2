@@ -1,0 +1,136 @@
+@import "tailwindcss";
+
+:root {
+  --background: #09090b;
+  --foreground: #fafafa;
+  --amber-glow: rgba(245, 158, 11, 0.09);
+  --titanium-glow: rgba(161, 161, 170, 0.07);
+  --ease-spring: cubic-bezier(0.32, 1.25, 0.37, 1.02);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+html {
+  background-color: #09090b;
+  color: #fafafa;
+  -webkit-tap-highlight-color: transparent;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: #09090b;
+  color: #fafafa;
+  font-family: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", sans-serif;
+  overflow-x: hidden;
+  min-height: 100dvh;
+}
+
+/* ============================================================================
+   APPLE LIQUID GLASS DESIGN SYSTEM (2026/2027)
+   Applied strictly to high-value floating elements (Dock, Modals, Featured Cards,
+   Primary CTAs). Dense lists, time grids, and forms use matte high-contrast
+   surfaces to maintain 60fps on mobile GPUs and WCAG AA/AAA readability.
+   ============================================================================ */
+
+/* Ambient light mesh in subtle amber & brushed titanium tones */
+.ambient-light-mesh {
+  background-image:
+    radial-gradient(ellipse 75% 45% at 50% -8%, rgba(245, 158, 11, 0.12), transparent 68%),
+    radial-gradient(ellipse 60% 40% at 92% 18%, rgba(212, 212, 216, 0.07), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 8% 72%, rgba(217, 119, 6, 0.06), transparent 70%);
+}
+
+/* Floating Liquid Glass surface (Dock, Modals, Featured Hero Cards) */
+.liquid-glass {
+  background: linear-gradient(
+    165deg,
+    rgba(255, 255, 255, 0.095) 0%,
+    rgba(255, 255, 255, 0.04) 52%,
+    rgba(255, 255, 255, 0.065) 100%
+  );
+  backdrop-filter: blur(40px) saturate(150%);
+  -webkit-backdrop-filter: blur(40px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.3),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.04),
+    0 20px 44px -14px rgba(0, 0, 0, 0.72);
+}
+
+/* Elevated Amber-Titanium Specular CTA */
+.liquid-glass-cta {
+  background: linear-gradient(
+    180deg,
+    rgba(251, 191, 36, 0.96) 0%,
+    rgba(217, 119, 6, 0.94) 100%
+  );
+  color: #09090b;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.55),
+    0 12px 28px -8px rgba(245, 158, 11, 0.42);
+  transition:
+    transform 220ms var(--ease-spring),
+    box-shadow 220ms var(--ease-smooth),
+    filter 180ms ease;
+}
+
+.liquid-glass-cta:hover:not(:disabled) {
+  filter: brightness(1.05);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.65),
+    0 16px 34px -8px rgba(245, 158, 11, 0.52);
+}
+
+.liquid-glass-cta:active:not(:disabled) {
+  transform: scale(0.985);
+}
+
+.liquid-glass-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* High-contrast matte container for forms & dense schedules (0 blur = 60fps) */
+.matte-panel {
+  background-color: #121215;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Spring transition helper for the Liquid Glass Dock active capsule */
+.spring-capsule {
+  transition: transform 460ms var(--ease-spring);
+  will-change: transform;
+}
+
+/* Safe area padding for floating mobile dock */
+.dock-safe-offset {
+  bottom: calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.page-safe-pb {
+  padding-bottom: calc(7.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Hide scrollbars on horizontal mobile date strip while preserving touch scroll */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Accessible focus ring */
+:focus-visible {
+  outline: 2px solid rgba(251, 191, 36, 0.85);
+  outline-offset: 2px;
+}
