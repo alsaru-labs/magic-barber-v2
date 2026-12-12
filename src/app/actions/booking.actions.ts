@@ -68,17 +68,22 @@ function mapRowToBookedInterval(
   };
 }
 
+export interface PublicBarbersCatalogDTO {
+  readonly barbers: BarberoDTO[];
+  readonly hasConfiguredTeam: boolean;
+}
+
 /**
  * Obtiene el listado público de barberos cacheado bajo la etiqueta `'barberos'`.
- * Omite teléfonos privados y notas internas antes de enviarlo al cliente.
+ * Oculta teléfonos, notas internas y cualquier motivo privado (`baja` o `vacaciones`).
  */
-export async function getPublicBarbers(): Promise<BarberoDTO[]> {
+export async function getPublicBarbersCatalog(): Promise<PublicBarbersCatalogDTO> {
   if (!isAppwriteConfigured()) {
-    return [];
+    return { barbers: [], hasConfiguredTeam: false };
   }
 
   const getCachedBarbers = unstable_cache(
-    async (): Promise<BarberoDTO[]> => {
+    async (): Promise<PublicBarbersCatalogDTO> => {
       const { tablesDB, config } = createAdminClient();
 
       const response = await tablesDB.listRows({
@@ -100,16 +105,40 @@ export async function getPublicBarbers(): Promise<BarberoDTO[]> {
         total: false,
       });
 
-      return response.rows.map((row) => {
-        const dto = toBarberoDTO(row as unknown as Record<string, unknown>);
-        return {
-          ...dto,
-          telefono: '',
-          notaAusencia: '',
-        };
-      });
+      const hasConfiguredTeam = response.rows.length > 0;
+
+      const barbers = response.rows
+        .map((row) => {
+          const dto = toBarberoDTO(row as unknown as Record<string, unknown>);
+          return {
+            ...dto,
+            // Normalizamos cualquier ausencia programada para no exponer "baja" frente a "vacaciones" en red
+            estado:
+              dto.estado === 'activo'
+                ? ('activo' as const)
+                : ('vacaciones' as const),
+            telefono: '',
+            notaAusencia: '',
+          };
+        })
+        .filter((dto) => {
+          // Si está ausente indefinidamente (sin rango de fechas), ni siquiera viaja al cliente
+          if (
+            dto.estado !== 'activo' &&
+            !dto.ausenciaDesde &&
+            !dto.ausenciaHasta
+          ) {
+            return false;
+          }
+          return true;
+        });
+
+      return {
+        barbers,
+        hasConfiguredTeam,
+      };
     },
-    ['public-barbers-catalog'],
+    ['public-barbers-catalog-v2'],
     {
       tags: ['barberos'],
       revalidate: 3600,
@@ -119,8 +148,8 @@ export async function getPublicBarbers(): Promise<BarberoDTO[]> {
   try {
     return await getCachedBarbers();
   } catch (error) {
-    console.error('[getPublicBarbers] Error consultando barberos:', error);
-    return [];
+    console.error('[getPublicBarbersCatalog] Error consultando barberos:', error);
+    return { barbers: [], hasConfiguredTeam: false };
   }
 }
 
@@ -439,7 +468,7 @@ export async function createBookingAction(
         return {
           ok: false,
           code: 'BARBER_UNAVAILABLE',
-          error: `${chosenBarber.nombre} no está disponible en esa fecha (${barberAvailability.reasonLabel ?? 'ausente'}). Elige otro barbero o fecha.`,
+          error: `${chosenBarber.nombre} no está disponible en la fecha seleccionada. Elige otro barbero u otro día.`,
         };
       }
     }

@@ -1,7 +1,7 @@
 import { MapPin, Scissors } from 'lucide-react';
 import {
   getDayBookedIntervals,
-  getPublicBarbers,
+  getPublicBarbersCatalog,
 } from '@/app/actions/booking.actions';
 import { BookingWizard } from '@/components/booking/BookingWizard';
 import {
@@ -20,14 +20,17 @@ export default async function HomePage({ searchParams }: HomePageProps) {
   const availableDates = generateAvailableDates();
   const initialFecha = availableDates[0]?.fecha ?? '';
 
-  const [initialBarbers, initialDayBookings] = await Promise.all([
-    getPublicBarbers(),
+  const [barbersCatalog, initialDayBookings] = await Promise.all([
+    getPublicBarbersCatalog(),
     initialFecha ? getDayBookedIntervals(initialFecha) : Promise.resolve([]),
   ]);
+
+  const initialBarbers = barbersCatalog.barbers;
 
   const wizardSyncKey = [
     initialFecha,
     params.servicio ?? '',
+    String(barbersCatalog.hasConfiguredTeam),
     initialBarbers
       .map(
         (b) =>
@@ -64,6 +67,7 @@ export default async function HomePage({ searchParams }: HomePageProps) {
         availableDates={availableDates}
         initialFecha={initialFecha}
         initialBarbers={initialBarbers}
+        initialHasConfiguredTeam={barbersCatalog.hasConfiguredTeam}
         initialDayBookings={initialDayBookings}
         preselectedServiceId={params.servicio}
       />

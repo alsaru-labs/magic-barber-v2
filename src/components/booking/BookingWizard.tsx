@@ -20,7 +20,7 @@ import {
 import {
   createBookingAction,
   getDayBookedIntervals,
-  getPublicBarbers,
+  getPublicBarbersCatalog,
 } from '@/app/actions/booking.actions';
 import { TurnstileWidget } from '@/components/booking/TurnstileWidget';
 import {
@@ -51,6 +51,7 @@ interface BookingWizardProps {
   readonly availableDates: DateOption[];
   readonly initialFecha: string;
   readonly initialBarbers: BarberoDTO[];
+  readonly initialHasConfiguredTeam: boolean;
   readonly initialDayBookings: BookedIntervalDTO[];
   readonly preselectedServiceId?: string;
 }
@@ -136,6 +137,7 @@ export function BookingWizard({
   availableDates,
   initialFecha,
   initialBarbers,
+  initialHasConfiguredTeam,
   initialDayBookings,
   preselectedServiceId,
 }: BookingWizardProps) {
@@ -159,6 +161,9 @@ export function BookingWizard({
   );
   const [selectedFecha, setSelectedFecha] = useState<string>(initialFecha);
   const [barbers, setBarbers] = useState<BarberoDTO[]>(initialBarbers);
+  const [hasConfiguredTeam, setHasConfiguredTeam] = useState<boolean>(
+    initialHasConfiguredTeam
+  );
   const [dayBookings, setDayBookings] =
     useState<BookedIntervalDTO[]>(initialDayBookings);
 
@@ -196,7 +201,7 @@ export function BookingWizard({
     [availableDates, selectedFecha]
   );
 
-  const hasBarbers = barbers.length > 0;
+  const hasBarbers = hasConfiguredTeam || barbers.length > 0;
 
   // Horas disponibles en el local (habilitadas si al menos un barbero activo está libre en ese tramo)
   const teamAvailableSlotsSet = useMemo(() => {
@@ -205,64 +210,62 @@ export function BookingWizard({
       serviceDurationMinutes: selectedService.durationMinutes,
       barbers,
       dayBookings,
+      hasConfiguredTeam: hasBarbers,
     });
     return new Set(slots);
-  }, [barbers, dayBookings, selectedFecha, selectedService.durationMinutes]);
+  }, [
+    barbers,
+    dayBookings,
+    hasBarbers,
+    selectedFecha,
+    selectedService.durationMinutes,
+  ]);
 
-  // Evaluación detallada de cada barbero para la fecha, servicio y hora seleccionada
+  // Solo mostramos al cliente los barberos operativos en la fecha elegida
+  // (quienes estén de baja o vacaciones ese día quedan completamente ocultos)
   const barberCardsMeta = useMemo(() => {
-    return barbers.map((barber) => {
-      const dateAvailability = getBarberAvailabilityOnDate(
-        barber,
-        selectedFecha
-      );
+    return barbers
+      .filter(
+        (barber) => getBarberAvailabilityOnDate(barber, selectedFecha).available
+      )
+      .map((barber) => {
+        const freeSlotsToday = getAvailableSlotsForBarber({
+          fecha: selectedFecha,
+          serviceDurationMinutes: selectedService.durationMinutes,
+          barbero: barber,
+          dayBookings,
+          totalBarbersCount: barbers.length,
+        });
 
-      const freeSlotsToday = dateAvailability.available
-        ? getAvailableSlotsForBarber({
-            fecha: selectedFecha,
-            serviceDurationMinutes: selectedService.durationMinutes,
-            barbero: barber,
-            dayBookings,
-            totalBarbersCount: barbers.length,
-          })
-        : [];
+        const isFreeAtSelectedHora = selectedHora
+          ? isBarberAvailableAtDateTime({
+              barbero: barber,
+              fecha: selectedFecha,
+              hora: selectedHora,
+              serviceDurationMinutes: selectedService.durationMinutes,
+              dayBookings,
+              totalBarbersCount: barbers.length,
+            })
+          : false;
 
-      const isFreeAtSelectedHora = selectedHora
-        ? isBarberAvailableAtDateTime({
-            barbero: barber,
-            fecha: selectedFecha,
-            hora: selectedHora,
-            serviceDurationMinutes: selectedService.durationMinutes,
-            dayBookings,
-            totalBarbersCount: barbers.length,
-          })
-        : false;
+        const isSelectable =
+          freeSlotsToday.length > 0 && (!selectedHora || isFreeAtSelectedHora);
 
-      // Un barbero SOLO se puede elegir si:
-      // 1) No está de vacaciones ni de baja en `selectedFecha`.
-      // 2) Tiene huecos disponibles ese día.
-      // 3) Si ya se seleccionó una hora, no tiene otra cita que ocupe/solape esa hora.
-      const isSelectable =
-        dateAvailability.available &&
-        freeSlotsToday.length > 0 &&
-        (!selectedHora || isFreeAtSelectedHora);
+        const nextAlternativeSlot =
+          selectedHora && !isFreeAtSelectedHora && freeSlotsToday.length > 0
+            ? (freeSlotsToday.find((slot) => slot > selectedHora) ??
+              freeSlotsToday[0] ??
+              null)
+            : null;
 
-      const nextAlternativeSlot =
-        selectedHora && !isFreeAtSelectedHora && freeSlotsToday.length > 0
-          ? (freeSlotsToday.find((slot) => slot > selectedHora) ??
-            freeSlotsToday[0] ??
-            null)
-          : null;
-
-      return {
-        barber,
-        dateAvailability,
-        freeSlotsToday,
-        isFreeAtSelectedHora,
-        isSelectable,
-        nextAlternativeSlot,
-      };
-    });
+        return {
+          barber,
+          freeSlotsToday,
+          isFreeAtSelectedHora,
+          isSelectable,
+          nextAlternativeSlot,
+        };
+      });
   }, [
     barbers,
     dayBookings,
@@ -293,6 +296,7 @@ export function BookingWizard({
       serviceDurationMinutes: nextService.durationMinutes,
       barbers,
       dayBookings,
+      hasConfiguredTeam: hasBarbers,
     });
 
     const nextHora =
@@ -321,16 +325,17 @@ export function BookingWizard({
     setBannerError(null);
 
     startSlotsTransition(async () => {
-      const [freshIntervals, freshBarbers] = await Promise.all([
+      const [freshIntervals, freshCatalog] = await Promise.all([
         getDayBookedIntervals(nuevaFecha),
-        getPublicBarbers(),
+        getPublicBarbersCatalog(),
       ]);
 
       setDayBookings(freshIntervals);
-      setBarbers(freshBarbers);
+      setBarbers(freshCatalog.barbers);
+      setHasConfiguredTeam(freshCatalog.hasConfiguredTeam);
       setSelectedBarberId((prevBarberId) =>
         resolveAvailableBarberForSelection({
-          barbers: freshBarbers,
+          barbers: freshCatalog.barbers,
           fecha: nuevaFecha,
           hora: '',
           preferredBarberId: prevBarberId,
@@ -392,7 +397,7 @@ export function BookingWizard({
 
     if (hasBarbers && !selectedBarber) {
       setBannerError(
-        'Selecciona un barbero disponible que no esté de vacaciones, baja ni ocupado en esa hora.'
+        'Selecciona un barbero disponible para ese tramo horario.'
       );
       setStep(2);
       return;
@@ -437,16 +442,17 @@ export function BookingWizard({
         response.code === 'SLOT_TAKEN' ||
         response.code === 'BARBER_UNAVAILABLE'
       ) {
-        const [refreshedIntervals, refreshedBarbers] = await Promise.all([
+        const [refreshedIntervals, refreshedCatalog] = await Promise.all([
           getDayBookedIntervals(selectedFecha),
-          getPublicBarbers(),
+          getPublicBarbersCatalog(),
         ]);
         setDayBookings(refreshedIntervals);
-        setBarbers(refreshedBarbers);
+        setBarbers(refreshedCatalog.barbers);
+        setHasConfiguredTeam(refreshedCatalog.hasConfiguredTeam);
         setSelectedHora('');
         setSelectedBarberId((prevId) =>
           resolveAvailableBarberForSelection({
-            barbers: refreshedBarbers,
+            barbers: refreshedCatalog.barbers,
             fecha: selectedFecha,
             hora: '',
             preferredBarberId: prevId,
@@ -473,15 +479,16 @@ export function BookingWizard({
     setStep(1);
 
     startSlotsTransition(async () => {
-      const [refreshedIntervals, refreshedBarbers] = await Promise.all([
+      const [refreshedIntervals, refreshedCatalog] = await Promise.all([
         getDayBookedIntervals(selectedFecha),
-        getPublicBarbers(),
+        getPublicBarbersCatalog(),
       ]);
       setDayBookings(refreshedIntervals);
-      setBarbers(refreshedBarbers);
+      setBarbers(refreshedCatalog.barbers);
+      setHasConfiguredTeam(refreshedCatalog.hasConfiguredTeam);
       setSelectedBarberId((prevId) =>
         resolveAvailableBarberForSelection({
-          barbers: refreshedBarbers,
+          barbers: refreshedCatalog.barbers,
           fecha: selectedFecha,
           hora: '',
           preferredBarberId: prevId,
@@ -853,8 +860,8 @@ export function BookingWizard({
                   Sin tramos disponibles para esta fecha
                 </p>
                 <p className="max-w-xs text-[11px] text-zinc-400">
-                  No quedan barberos libres (por citas completas, vacaciones o
-                  baja). Prueba con otro día del calendario.
+                  No quedan huecos disponibles en este día. Prueba seleccionando
+                  otra fecha en el calendario.
                 </p>
               </div>
             ) : (
@@ -914,22 +921,22 @@ export function BookingWizard({
             )}
           </div>
 
-          {/* 3. Elección de barbero disponible (solo habilita barberos activos, sin vacaciones/baja y sin cita en esa hora) */}
-          {hasBarbers && (
+          {/* 3. Elección de barbero (los barberos de baja o vacaciones en esta fecha no se muestran) */}
+          {barberCardsMeta.length > 0 && (
             <div className="flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold text-zinc-100">
                   <Scissors className="h-4 w-4 text-amber-400" />
                   <span>
                     {selectedHora
-                      ? `3. Elige barbero disponible (${selectedHora} h)`
+                      ? `3. Elige barbero (${selectedHora} h)`
                       : '3. Elige tu barbero'}
                   </span>
                 </h3>
                 <span className="text-xs text-zinc-400">
                   {selectableBarbersCount > 0
                     ? `${selectableBarbersCount} disponible${selectableBarbersCount === 1 ? '' : 's'}`
-                    : 'Ninguno disponible'}
+                    : 'Sin huecos'}
                 </span>
               </div>
 
@@ -941,7 +948,6 @@ export function BookingWizard({
                 {barberCardsMeta.map(
                   ({
                     barber,
-                    dateAvailability,
                     freeSlotsToday,
                     isSelectable,
                     nextAlternativeSlot,
@@ -955,25 +961,16 @@ export function BookingWizard({
                       ? 'border-amber-300/45 bg-amber-400/15 text-amber-200'
                       : 'border-emerald-400/25 bg-emerald-400/10 text-emerald-300';
 
-                    if (!dateAvailability.available) {
-                      subtitle =
-                        dateAvailability.reasonLabel ?? 'No disponible';
-                      badgeText =
-                        dateAvailability.badgeShort ?? 'No disponible';
-                      badgeClass =
-                        barber.estado === 'vacaciones'
-                          ? 'border-sky-400/30 bg-sky-400/10 text-sky-300'
-                          : 'border-rose-500/30 bg-rose-500/10 text-rose-300';
-                    } else if (freeSlotsToday.length === 0) {
+                    if (freeSlotsToday.length === 0) {
                       subtitle = 'Agenda completa todo el día';
                       badgeText = 'Completo';
                       badgeClass =
                         'border-zinc-700 bg-zinc-800/80 text-zinc-400';
                     } else if (selectedHora && !isSelectable) {
                       subtitle = nextAlternativeSlot
-                        ? `Tiene otra cita · Libre a las ${nextAlternativeSlot}`
-                        : `Tiene otra cita a las ${selectedHora}`;
-                      badgeText = 'Con otra cita';
+                        ? `Ocupado · Libre a las ${nextAlternativeSlot}`
+                        : `Ocupado a las ${selectedHora}`;
+                      badgeText = 'Ocupado';
                       badgeClass =
                         'border-zinc-700 bg-zinc-800/90 text-zinc-400';
                     } else if (selectedHora && isSelectable) {
