@@ -33,6 +33,7 @@ export interface AppwriteServerConfig {
   readonly apiKey: string;
   readonly databaseId: string;
   readonly citasCollectionId: string;
+  readonly barberosCollectionId: string;
   readonly adminTeamId?: string;
 }
 
@@ -76,6 +77,8 @@ export function getAppwriteConfig(): AppwriteServerConfig {
     process.env.APPWRITE_DATABASE_ID?.trim() || 'magic_barber_db';
   const citasCollectionId =
     process.env.APPWRITE_COLLECTION_CITAS_ID?.trim() || 'citas';
+  const barberosCollectionId =
+    process.env.APPWRITE_COLLECTION_BARBEROS_ID?.trim() || 'barberos';
   const adminTeamId = process.env.APPWRITE_ADMIN_TEAM_ID?.trim() || undefined;
 
   const missing: string[] = [];
@@ -96,6 +99,7 @@ export function getAppwriteConfig(): AppwriteServerConfig {
     apiKey: apiKey!,
     databaseId: databaseId!,
     citasCollectionId,
+    barberosCollectionId,
     adminTeamId,
   };
 }
@@ -208,10 +212,19 @@ export async function verifyAdminTeamAccess(
 }
 
 /**
- * Genera la clave atómica de índice único para bloquear colisiones concurrentes sin lectura previa.
- * Ejemplo: "2026-12-12_10:30" (16 caracteres <= max 60).
+ * Genera la clave atómica de índice único para bloquear colisiones concurrentes por barbero
+ * (o global si aún no hay barberos) sin lectura previa ni superar 60 caracteres.
+ * Ejemplo con barbero: "675a9f2b1e4d3c2a1b0f_2026-12-12_10:30" (37 caracteres <= max 60).
  */
-export function buildActiveSlotKey(fecha: string, hora: string): string {
+export function buildActiveSlotKey(
+  fecha: string,
+  hora: string,
+  barberoId?: string | null
+): string {
+  const cleanBarberId = barberoId?.trim();
+  if (cleanBarberId) {
+    return `${cleanBarberId}_${fecha}_${hora}`.slice(0, 60);
+  }
   return `${fecha}_${hora}`;
 }
 

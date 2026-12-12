@@ -80,16 +80,6 @@ export const SERVICES_CATALOG: readonly BarberService[] = [
     priceEur: 30,
     featured: true,
   },
-  {
-    id: 'ritual-ejecutivo',
-    name: 'Combo Ejecutivo & Detox Facial',
-    shortName: 'Ejecutivo',
-    category: 'combo',
-    description:
-      'Corte de alta precisión, diseño de barba con toalla caliente, exfoliación facial carbón activo y masaje craneal.',
-    durationMinutes: 60,
-    priceEur: 38,
-  },
 ] as const;
 
 /**
