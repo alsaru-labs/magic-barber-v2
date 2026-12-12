@@ -240,6 +240,7 @@ export function getTeamAvailableSlotsForDate(params: {
   serviceDurationMinutes: number;
   barbers: readonly BarberoDTO[];
   dayBookings: readonly BookedIntervalDTO[];
+  hasConfiguredTeam?: boolean;
   referenceDate?: Date;
 }): string[] {
   const {
@@ -247,10 +248,11 @@ export function getTeamAvailableSlotsForDate(params: {
     serviceDurationMinutes,
     barbers,
     dayBookings,
+    hasConfiguredTeam = barbers.length > 0,
     referenceDate,
   } = params;
 
-  if (barbers.length === 0) {
+  if (!hasConfiguredTeam && barbers.length === 0) {
     return getAvailableSlotsForBarber({
       fecha,
       serviceDurationMinutes,
@@ -259,6 +261,10 @@ export function getTeamAvailableSlotsForDate(params: {
       totalBarbersCount: 0,
       referenceDate,
     });
+  }
+
+  if (barbers.length === 0) {
+    return [];
   }
 
   return BUSINESS_TIME_SLOTS.filter((hora) =>
