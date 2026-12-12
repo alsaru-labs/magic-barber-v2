@@ -35,16 +35,24 @@ export interface AppwriteServerConfig {
   readonly adminTeamId?: string;
 }
 
+export const DEFAULT_APPWRITE_ENDPOINT = 'https://fra.cloud.appwrite.io/v1';
+export const DEFAULT_APPWRITE_PROJECT_ID = '6b1ca574002171723d64';
+
 /**
  * Comprueba si las credenciales de servidor de Appwrite están presentes en el entorno.
  * Útil para evitar fallos durante compilaciones estáticas o entornos CI sin secretos.
  */
 export function isAppwriteConfigured(): boolean {
+  const endpoint =
+    process.env.APPWRITE_ENDPOINT?.trim() || DEFAULT_APPWRITE_ENDPOINT;
+  const projectId =
+    process.env.APPWRITE_PROJECT_ID?.trim() || DEFAULT_APPWRITE_PROJECT_ID;
+
   return Boolean(
-    process.env.APPWRITE_ENDPOINT &&
-      process.env.APPWRITE_PROJECT_ID &&
-      process.env.APPWRITE_API_KEY &&
-      process.env.APPWRITE_DATABASE_ID
+    endpoint &&
+      projectId &&
+      process.env.APPWRITE_API_KEY?.trim() &&
+      (process.env.APPWRITE_DATABASE_ID?.trim() || 'magic_barber_db')
   );
 }
 
@@ -53,10 +61,13 @@ export function isAppwriteConfigured(): boolean {
  * (sin prefijo NEXT_PUBLIC_ para proteger APPWRITE_API_KEY).
  */
 export function getAppwriteConfig(): AppwriteServerConfig {
-  const endpoint = process.env.APPWRITE_ENDPOINT?.trim();
-  const projectId = process.env.APPWRITE_PROJECT_ID?.trim();
+  const endpoint =
+    process.env.APPWRITE_ENDPOINT?.trim() || DEFAULT_APPWRITE_ENDPOINT;
+  const projectId =
+    process.env.APPWRITE_PROJECT_ID?.trim() || DEFAULT_APPWRITE_PROJECT_ID;
   const apiKey = process.env.APPWRITE_API_KEY?.trim();
-  const databaseId = process.env.APPWRITE_DATABASE_ID?.trim();
+  const databaseId =
+    process.env.APPWRITE_DATABASE_ID?.trim() || 'magic_barber_db';
   const citasCollectionId =
     process.env.APPWRITE_COLLECTION_CITAS_ID?.trim() || 'citas';
   const adminTeamId = process.env.APPWRITE_ADMIN_TEAM_ID?.trim() || undefined;

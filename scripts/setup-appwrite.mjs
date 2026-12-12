@@ -8,8 +8,9 @@
  */
 import { Client, Databases, DatabasesIndexType, Teams } from 'node-appwrite';
 
-const endpoint = process.env.APPWRITE_ENDPOINT;
-const projectId = process.env.APPWRITE_PROJECT_ID;
+const endpoint =
+  process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1';
+const projectId = process.env.APPWRITE_PROJECT_ID || '6b1ca574002171723d64';
 const apiKey = process.env.APPWRITE_API_KEY;
 const databaseId = process.env.APPWRITE_DATABASE_ID || 'magic_barber_db';
 const collectionId = process.env.APPWRITE_COLLECTION_CITAS_ID || 'citas';
