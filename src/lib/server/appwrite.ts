@@ -8,6 +8,7 @@ import {
   Databases,
   ID,
   Query,
+  TablesDB,
   Teams,
 } from 'node-appwrite';
 
@@ -47,11 +48,14 @@ export function isAppwriteConfigured(): boolean {
     process.env.APPWRITE_ENDPOINT?.trim() || DEFAULT_APPWRITE_ENDPOINT;
   const projectId =
     process.env.APPWRITE_PROJECT_ID?.trim() || DEFAULT_APPWRITE_PROJECT_ID;
+  const apiKey =
+    process.env.APPWRITE_SERVER_KEY?.trim() ||
+    process.env.APPWRITE_API_KEY?.trim();
 
   return Boolean(
     endpoint &&
       projectId &&
-      process.env.APPWRITE_API_KEY?.trim() &&
+      apiKey &&
       (process.env.APPWRITE_DATABASE_ID?.trim() || 'magic_barber_db')
   );
 }
@@ -65,7 +69,9 @@ export function getAppwriteConfig(): AppwriteServerConfig {
     process.env.APPWRITE_ENDPOINT?.trim() || DEFAULT_APPWRITE_ENDPOINT;
   const projectId =
     process.env.APPWRITE_PROJECT_ID?.trim() || DEFAULT_APPWRITE_PROJECT_ID;
-  const apiKey = process.env.APPWRITE_API_KEY?.trim();
+  const apiKey =
+    process.env.APPWRITE_SERVER_KEY?.trim() ||
+    process.env.APPWRITE_API_KEY?.trim();
   const databaseId =
     process.env.APPWRITE_DATABASE_ID?.trim() || 'magic_barber_db';
   const citasCollectionId =
@@ -110,6 +116,7 @@ export function createAdminClient() {
   return {
     client,
     config,
+    tablesDB: new TablesDB(client),
     databases: new Databases(client),
     account: new Account(client),
     teams: new Teams(client),

@@ -76,11 +76,11 @@ export async function GET(request: Request) {
   }
 
   try {
-    const { databases, config } = createAdminClient();
+    const { tablesDB, config } = createAdminClient();
 
-    const pingResult = await databases.listDocuments({
+    const pingResult = await tablesDB.listRows({
       databaseId: config.databaseId,
-      collectionId: config.citasCollectionId,
+      tableId: config.citasCollectionId,
       queries: [Query.limit(1), Query.select(['$id'])],
       total: false,
     });
@@ -89,7 +89,7 @@ export async function GET(request: Request) {
       {
         ok: true,
         service: 'magic-barber-keep-alive',
-        rowsSampled: pingResult.documents.length,
+        rowsSampled: pingResult.rows.length,
         timestamp: new Date().toISOString(),
       },
       {

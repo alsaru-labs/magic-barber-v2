@@ -211,7 +211,7 @@ export async function getAdminBookingsAction(
 
   const fetchCachedAdminPage = unstable_cache(
     async (): Promise<AdminBookingsPageDTO> => {
-      const { databases, config } = createAdminClient();
+      const { tablesDB, config } = createAdminClient();
 
       const queries: string[] = [
         Query.select([
@@ -246,15 +246,15 @@ export async function getAdminBookingsAction(
         queries.push(Query.cursorAfter(lastId));
       }
 
-      const response = await databases.listDocuments({
+      const response = await tablesDB.listRows({
         databaseId: config.databaseId,
-        collectionId: config.citasCollectionId,
+        tableId: config.citasCollectionId,
         queries,
         total: false,
       });
 
-      const citas: CitaDTO[] = response.documents.map((doc) =>
-        toCitaDTO(doc as unknown as Record<string, unknown>)
+      const citas: CitaDTO[] = response.rows.map((row) =>
+        toCitaDTO(row as unknown as Record<string, unknown>)
       );
 
       const hasMore = citas.length === ADMIN_PAGE_LIMIT;
@@ -330,19 +330,19 @@ export async function updateBookingStatusAction(
   const { citaId, estado } = parsed.data;
 
   try {
-    const { databases, config } = createAdminClient();
+    const { tablesDB, config } = createAdminClient();
 
     // Lectura mínima de 1 fila con proyección estricta para conocer fecha/hora/estado actual
-    const existingDoc = await databases.getDocument({
+    const existingRow = await tablesDB.getRow({
       databaseId: config.databaseId,
-      collectionId: config.citasCollectionId,
-      documentId: citaId,
+      tableId: config.citasCollectionId,
+      rowId: citaId,
       queries: [Query.select(['$id', 'fecha', 'hora', 'estado'])],
     });
 
-    const fecha = String(existingDoc.fecha ?? '');
-    const hora = String(existingDoc.hora ?? '');
-    const estadoActual = String(existingDoc.estado ?? '');
+    const fecha = String(existingRow.fecha ?? '');
+    const hora = String(existingRow.hora ?? '');
+    const estadoActual = String(existingRow.estado ?? '');
 
     const patchPayload: Record<string, string> = {
       estado,
@@ -355,10 +355,10 @@ export async function updateBookingStatusAction(
       patchPayload.slot_key = buildActiveSlotKey(fecha, hora);
     }
 
-    const updatedDoc = await databases.updateDocument({
+    const updatedRow = await tablesDB.updateRow({
       databaseId: config.databaseId,
-      collectionId: config.citasCollectionId,
-      documentId: citaId,
+      tableId: config.citasCollectionId,
+      rowId: citaId,
       data: patchPayload,
     });
 
@@ -370,7 +370,7 @@ export async function updateBookingStatusAction(
 
     return {
       ok: true,
-      data: toCitaDTO(updatedDoc as unknown as Record<string, unknown>),
+      data: toCitaDTO(updatedRow as unknown as Record<string, unknown>),
     };
   } catch (error) {
     if (

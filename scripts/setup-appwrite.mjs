@@ -1,19 +1,20 @@
 /**
- * Script idempotente de aprovisionamiento para Appwrite Cloud (`node-appwrite`).
- * Crea la base de datos, la colección desnormalizada `citas`, sus 8 atributos,
+ * Script idempotente de aprovisionamiento para Appwrite Cloud 2.8+ (`node-appwrite` TablesDB).
+ * Crea la base de datos, la tabla/colección única `citas`, sus 8 columnas,
  * el índice Key por `fecha`, el Índice Único (`unique`) por `slot_key` y el Team `Admins`.
  *
  * Uso:
- *   node --env-file=.env.local scripts/setup-appwrite.mjs
+ *   npm run setup:appwrite
  */
-import { Client, Databases, DatabasesIndexType, Teams } from 'node-appwrite';
+import { Client, TablesDB, TablesDBIndexType, Teams } from 'node-appwrite';
 
 const endpoint =
   process.env.APPWRITE_ENDPOINT || 'https://fra.cloud.appwrite.io/v1';
 const projectId = process.env.APPWRITE_PROJECT_ID || '6b1ca574002171723d64';
-const apiKey = process.env.APPWRITE_API_KEY;
+const apiKey =
+  process.env.APPWRITE_SERVER_KEY || process.env.APPWRITE_API_KEY;
 const databaseId = process.env.APPWRITE_DATABASE_ID || 'magic_barber_db';
-const collectionId = process.env.APPWRITE_COLLECTION_CITAS_ID || 'citas';
+const tableId = process.env.APPWRITE_COLLECTION_CITAS_ID || 'citas';
 const adminTeamId = process.env.APPWRITE_ADMIN_TEAM_ID || 'admins';
 
 if (!endpoint || !projectId || !apiKey) {
@@ -28,7 +29,7 @@ const client = new Client()
   .setProject(projectId)
   .setKey(apiKey);
 
-const databases = new Databases(client);
+const tablesDB = new TablesDB(client);
 const teams = new Teams(client);
 
 async function safeRun(label, fn) {
@@ -47,26 +48,34 @@ async function safeRun(label, fn) {
 async function main() {
   console.log('Iniciando aprovisionamiento de Magic Barber en Appwrite Cloud...');
 
-  await safeRun(`Base de datos (${databaseId})`, () =>
-    databases.create({
-      databaseId,
-      name: 'Magic Barber DB',
-      enabled: true,
-    })
-  );
+  await safeRun(`Base de datos (${databaseId})`, async () => {
+    try {
+      await tablesDB.get({ databaseId });
+    } catch (err) {
+      if (err?.code === 404) {
+        await tablesDB.create({
+          databaseId,
+          name: 'Magic Barber DB',
+          enabled: true,
+        });
+        return;
+      }
+      throw err;
+    }
+  });
 
-  await safeRun(`Colección única (${collectionId})`, () =>
-    databases.createCollection({
+  await safeRun(`Tabla/Colección única (${tableId})`, () =>
+    tablesDB.createTable({
       databaseId,
-      collectionId,
+      tableId,
       name: 'Citas',
       permissions: [],
-      documentSecurity: false,
+      rowSecurity: false,
       enabled: true,
     })
   );
 
-  const stringAttributes = [
+  const stringColumns = [
     { key: 'nombre', size: 80, required: true },
     { key: 'apellidos', size: 100, required: true },
     { key: 'telefono', size: 25, required: true },
@@ -76,22 +85,22 @@ async function main() {
     { key: 'slot_key', size: 60, required: true },
   ];
 
-  for (const attr of stringAttributes) {
-    await safeRun(`Atributo string '${attr.key}' (max ${attr.size})`, () =>
-      databases.createStringAttribute({
+  for (const col of stringColumns) {
+    await safeRun(`Columna string '${col.key}' (max ${col.size})`, () =>
+      tablesDB.createStringColumn({
         databaseId,
-        collectionId,
-        key: attr.key,
-        size: attr.size,
-        required: attr.required,
+        tableId,
+        key: col.key,
+        size: col.size,
+        required: col.required,
       })
     );
   }
 
-  await safeRun("Atributo enum 'estado'", () =>
-    databases.createEnumAttribute({
+  await safeRun("Columna enum 'estado'", () =>
+    tablesDB.createEnumColumn({
       databaseId,
-      collectionId,
+      tableId,
       key: 'estado',
       elements: ['pendiente', 'confirmada', 'cancelada'],
       required: false,
@@ -99,26 +108,26 @@ async function main() {
     })
   );
 
-  console.log('Esperando 3s a que Appwrite materialice columnas antes de crear índices...');
-  await new Promise((resolve) => setTimeout(resolve, 3000));
+  console.log('Esperando 4s a que Appwrite materialice las columnas antes de crear índices...');
+  await new Promise((resolve) => setTimeout(resolve, 4000));
 
   await safeRun("Índice Key 'idx_fecha' sobre ['fecha']", () =>
-    databases.createIndex({
+    tablesDB.createIndex({
       databaseId,
-      collectionId,
+      tableId,
       key: 'idx_fecha',
-      type: DatabasesIndexType.Key,
-      attributes: ['fecha'],
+      type: TablesDBIndexType.Key,
+      columns: ['fecha'],
     })
   );
 
   await safeRun("Índice ÚNICO 'idx_slot_key_unique' sobre ['slot_key']", () =>
-    databases.createIndex({
+    tablesDB.createIndex({
       databaseId,
-      collectionId,
+      tableId,
       key: 'idx_slot_key_unique',
-      type: DatabasesIndexType.Unique,
-      attributes: ['slot_key'],
+      type: TablesDBIndexType.Unique,
+      columns: ['slot_key'],
     })
   );
 
@@ -129,7 +138,7 @@ async function main() {
     })
   );
 
-  console.log('\n¡Aprovisionamiento completado con éxito!');
+  console.log('\n¡Aprovisionamiento completado con éxito en Magic Barber DEV!');
 }
 
 main().catch((error) => {

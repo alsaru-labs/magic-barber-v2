@@ -54,11 +54,11 @@ export async function getBookedSlotsByDate(fecha: string): Promise<string[]> {
 
   const getCachedBookedSlots = unstable_cache(
     async (): Promise<string[]> => {
-      const { databases, config } = createAdminClient();
+      const { tablesDB, config } = createAdminClient();
 
-      const response = await databases.listDocuments({
+      const response = await tablesDB.listRows({
         databaseId: config.databaseId,
-        collectionId: config.citasCollectionId,
+        tableId: config.citasCollectionId,
         queries: [
           Query.equal('fecha', validFecha),
           Query.notEqual('estado', 'cancelada'),
@@ -68,9 +68,9 @@ export async function getBookedSlotsByDate(fecha: string): Promise<string[]> {
         total: false,
       });
 
-      const occupied = response.documents
-        .map((doc) =>
-          typeof doc.hora === 'string' ? doc.hora.trim() : ''
+      const occupied = response.rows
+        .map((row) =>
+          typeof row.hora === 'string' ? row.hora.trim() : ''
         )
         .filter((hora) => hora.length > 0);
 
@@ -257,12 +257,12 @@ export async function createBookingAction(
   const slotKey = buildActiveSlotKey(fecha, hora);
 
   try {
-    const { databases, config } = createAdminClient();
+    const { tablesDB, config } = createAdminClient();
 
-    const createdDoc = await databases.createDocument({
+    const createdDoc = await tablesDB.createRow({
       databaseId: config.databaseId,
-      collectionId: config.citasCollectionId,
-      documentId: ID.unique(),
+      tableId: config.citasCollectionId,
+      rowId: ID.unique(),
       data: {
         nombre,
         apellidos,
